@@ -1,0 +1,815 @@
+
+html_content = '''<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>半夜偷玩手机</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            overflow: hidden;
+            background: #0a0a0a;
+            font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+            touch-action: none;
+        }
+
+        /* 菜单界面 */
+        #menu-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(ellipse at center, #1a1a2e 0%, #0a0a0a 100%);
+            z-index: 100;
+            transition: opacity 0.5s;
+        }
+
+        .game-title {
+            font-size: 3rem;
+            font-weight: bold;
+            color: #00ff88;
+            text-shadow: 0 0 20px #00ff88, 0 0 40px #00ff88, 0 0 60px #00ff88;
+            margin-bottom: 3rem;
+            animation: titlePulse 2s ease-in-out infinite;
+            text-align: center;
+            letter-spacing: 0.1em;
+        }
+
+        @keyframes titlePulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.8; }
+        }
+
+        .difficulty-container {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            width: 280px;
+        }
+
+        .difficulty-btn {
+            padding: 1rem 2rem;
+            border: 2px solid;
+            border-radius: 12px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: transparent;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .difficulty-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: left 0.5s;
+        }
+
+        .difficulty-btn:hover::before {
+            left: 100%;
+        }
+
+        .difficulty-btn:hover {
+            transform: translateX(10px);
+            box-shadow: 0 0 20px currentColor;
+        }
+
+        .btn-easy { color: #00ff88; border-color: #00ff88; }
+        .btn-easy:hover { background: rgba(0,255,136,0.1); }
+
+        .btn-normal { color: #00ccff; border-color: #00ccff; }
+        .btn-normal:hover { background: rgba(0,204,255,0.1); }
+
+        .btn-hard { color: #ffaa00; border-color: #ffaa00; }
+        .btn-hard:hover { background: rgba(255,170,0,0.1); }
+
+        .btn-nightmare { color: #ff4444; border-color: #ff4444; }
+        .btn-nightmare:hover { background: rgba(255,68,68,0.1); }
+
+        .btn-hell { color: #ff00ff; border-color: #ff00ff; animation: hellGlow 1s ease-in-out infinite; }
+        .btn-hell:hover { background: rgba(255,0,255,0.1); }
+
+        @keyframes hellGlow {
+            0%, 100% { box-shadow: 0 0 10px #ff00ff; }
+            50% { box-shadow: 0 0 30px #ff00ff, 0 0 60px #ff00ff; }
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 2rem;
+            font-size: 0.9rem;
+        }
+
+        /* 游戏界面 */
+        #game-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            background: #0a0a0a;
+        }
+
+        #game-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* HUD */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.8), transparent);
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .hud-item {
+            color: #fff;
+            font-size: 1rem;
+            text-shadow: 0 0 10px currentColor;
+        }
+
+        .hud-level { color: #00ccff; }
+        .hud-orbs { color: #ffdd00; }
+
+        /* 妈妈警告 */
+        #mom-warning {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 0, 0, 0.95);
+            color: #fff;
+            padding: 2rem 3rem;
+            border-radius: 20px;
+            font-size: 2rem;
+            font-weight: bold;
+            text-align: center;
+            z-index: 50;
+            display: none;
+            animation: warningPulse 0.5s ease-in-out infinite;
+            box-shadow: 0 0 50px rgba(255,0,0,0.8);
+            border: 3px solid #ff6666;
+        }
+
+        @keyframes warningPulse {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -50%) scale(1.05); }
+        }
+
+        .warning-sub {
+            font-size: 1rem;
+            margin-top: 0.5rem;
+            color: #ffcccc;
+        }
+
+        /* 控制按钮 */
+        #controls {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: grid;
+            grid-template-columns: repeat(3, 60px);
+            grid-template-rows: repeat(3, 60px);
+            gap: 5px;
+            z-index: 20;
+        }
+
+        .ctrl-btn {
+            width: 60px;
+            height: 60px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 12px;
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            font-size: 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.1s;
+        }
+
+        .ctrl-btn:active, .ctrl-btn.active {
+            background: rgba(0,255,136,0.3);
+            border-color: #00ff88;
+            transform: scale(0.95);
+        }
+
+        .ctrl-up { grid-column: 2; grid-row: 1; }
+        .ctrl-left { grid-column: 1; grid-row: 2; }
+        .ctrl-right { grid-column: 3; grid-row: 2; }
+        .ctrl-down { grid-column: 2; grid-row: 3; }
+
+        /* 游戏结束/通关画面 */
+        #game-over, #level-complete {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 60;
+            color: #fff;
+        }
+
+        #game-over h2 { color: #ff4444; font-size: 3rem; margin-bottom: 1rem; }
+        #level-complete h2 { color: #00ff88; font-size: 3rem; margin-bottom: 1rem; }
+
+        .result-btn {
+            margin-top: 2rem;
+            padding: 1rem 2rem;
+            border: 2px solid #00ff88;
+            background: transparent;
+            color: #00ff88;
+            font-size: 1.2rem;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .result-btn:hover {
+            background: rgba(0,255,136,0.2);
+            transform: scale(1.05);
+        }
+
+        /* 妈妈脚步声指示器 */
+        #footstep-indicator {
+            position: absolute;
+            top: 60px;
+            right: 20px;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #333;
+            border: 2px solid #555;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            z-index: 15;
+            transition: all 0.3s;
+        }
+
+        #footstep-indicator.danger {
+            background: #ff0000;
+            border-color: #ff6666;
+            animation: dangerBlink 0.3s ease-in-out infinite;
+            box-shadow: 0 0 20px #ff0000;
+        }
+
+        @keyframes dangerBlink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* 教程提示 */
+        #tutorial {
+            position: absolute;
+            bottom: 220px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #888;
+            font-size: 0.85rem;
+            text-align: center;
+            z-index: 15;
+            pointer-events: none;
+            opacity: 0.7;
+        }
+
+        /* 粒子效果 */
+        .particle {
+            position: absolute;
+            pointer-events: none;
+            border-radius: 50%;
+            animation: particleFade 1s ease-out forwards;
+        }
+
+        @keyframes particleFade {
+            0% { opacity: 1; transform: scale(1); }
+            100% { opacity: 0; transform: scale(0); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 菜单界面 -->
+    <div id="menu-screen">
+        <div class="game-title">半夜偷玩手机</div>
+        <div class="subtitle">小心别被妈妈发现...</div>
+        <div class="difficulty-container">
+            <button class="difficulty-btn btn-easy" onclick="startGame('easy')">😊 简单</button>
+            <button class="difficulty-btn btn-normal" onclick="startGame('normal')">😐 普通</button>
+            <button class="difficulty-btn btn-hard" onclick="startGame('hard')">😰 困难</button>
+            <button class="difficulty-btn btn-nightmare" onclick="startGame('nightmare')">😱 噩梦</button>
+            <button class="difficulty-btn btn-hell" onclick="startGame('hell')">👿 地狱</button>
+        </div>
+    </div>
+
+    <!-- 游戏界面 -->
+    <div id="game-screen">
+        <canvas id="game-canvas"></canvas>
+        
+        <div id="hud">
+            <div class="hud-item hud-level">关卡: <span id="level-display">1</span></div>
+            <div class="hud-item hud-orbs">光球: <span id="orbs-display">0/5</span></div>
+        </div>
+
+        <div id="footstep-indicator">👣</div>
+
+        <div id="mom-warning">
+            <div>妈妈来了！快停手！</div>
+            <div class="warning-sub">不要动！不要点屏幕！</div>
+        </div>
+
+        <div id="tutorial">使用方向键或点击按钮移动</div>
+
+        <div id="controls">
+            <div class="ctrl-btn ctrl-up" data-dir="up">▲</div>
+            <div class="ctrl-btn ctrl-left" data-dir="left">◀</div>
+            <div class="ctrl-btn ctrl-right" data-dir="right">▶</div>
+            <div class="ctrl-btn ctrl-down" data-dir="down">▼</div>
+        </div>
+
+        <div id="game-over">
+            <h2>被发现了！</h2>
+            <p>妈妈没收了你的手机...</p>
+            <p id="final-score"></p>
+            <button class="result-btn" onclick="backToMenu()">返回菜单</button>
+        </div>
+
+        <div id="level-complete">
+            <h2>关卡完成！</h2>
+            <p>成功躲过妈妈的侦查</p>
+            <button class="result-btn" onclick="nextLevel()">下一关</button>
+        </div>
+    </div>
+
+    <script>
+        // 游戏配置
+        const CONFIG = {
+            easy: { speed: 3, orbCount: 3, obstacleCount: 2, momInterval: 15000, momDuration: 3000, momTolerance: 500 },
+            normal: { speed: 4, orbCount: 5, obstacleCount: 4, momInterval: 12000, momDuration: 4000, momTolerance: 300 },
+            hard: { speed: 5, orbCount: 7, obstacleCount: 6, momInterval: 10000, momDuration: 5000, momTolerance: 200 },
+            nightmare: { speed: 6, orbCount: 10, obstacleCount: 8, momInterval: 8000, momDuration: 6000, momTolerance: 150 },
+            hell: { speed: 7, orbCount: 15, obstacleCount: 12, momInterval: 6000, momDuration: 7000, momTolerance: 100 }
+        };
+
+        // 游戏状态
+        let canvas, ctx;
+        let gameState = 'menu'; // menu, playing, mom, gameover, complete
+        let difficulty = 'normal';
+        let level = 1;
+        let config = CONFIG.normal;
+        
+        let player = { x: 0, y: 0, radius: 12, vx: 0, vy: 0 };
+        let orbs = [];
+        let obstacles = [];
+        let collectedOrbs = 0;
+        
+        let momTimer = null;
+        let momWarningTimer = null;
+        let momActive = false;
+        let momWarning = false;
+        let lastInputTime = 0;
+        
+        let keys = {};
+        let animationId;
+        
+        // 初始化
+        function init() {
+            canvas = document.getElementById('game-canvas');
+            ctx = canvas.getContext('2d');
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+            
+            // 键盘控制
+            window.addEventListener('keydown', (e) => {
+                keys[e.key] = true;
+                if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d'].includes(e.key)) {
+                    e.preventDefault();
+                    handleInput();
+                }
+            });
+            window.addEventListener('keyup', (e) => keys[e.key] = false);
+            
+            // 触摸/鼠标控制
+            document.querySelectorAll('.ctrl-btn').forEach(btn => {
+                const dir = btn.dataset.dir;
+                
+                const startHandler = (e) => {
+                    e.preventDefault();
+                    btn.classList.add('active');
+                    keys['Arrow' + dir.charAt(0).toUpperCase() + dir.slice(1)] = true;
+                    handleInput();
+                };
+                
+                const endHandler = (e) => {
+                    e.preventDefault();
+                    btn.classList.remove('active');
+                    keys['Arrow' + dir.charAt(0).toUpperCase() + dir.slice(1)] = false;
+                };
+                
+                btn.addEventListener('mousedown', startHandler);
+                btn.addEventListener('mouseup', endHandler);
+                btn.addEventListener('mouseleave', endHandler);
+                btn.addEventListener('touchstart', startHandler);
+                btn.addEventListener('touchend', endHandler);
+            });
+            
+            // 全局点击检测（妈妈机制）
+            window.addEventListener('mousedown', () => {
+                if (momActive) checkMomCatch();
+            });
+            window.addEventListener('touchstart', () => {
+                if (momActive) checkMomCatch();
+            });
+        }
+        
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        
+        function startGame(diff) {
+            difficulty = diff;
+            config = CONFIG[diff];
+            level = 1;
+            
+            document.getElementById('menu-screen').style.opacity = '0';
+            setTimeout(() => {
+                document.getElementById('menu-screen').style.display = 'none';
+                document.getElementById('game-screen').style.display = 'block';
+                initLevel();
+            }, 500);
+        }
+        
+        function initLevel() {
+            gameState = 'playing';
+            collectedOrbs = 0;
+            momActive = false;
+            momWarning = false;
+            
+            // 玩家初始位置
+            player.x = canvas.width / 2;
+            player.y = canvas.height / 2;
+            player.vx = 0;
+            player.vy = 0;
+            
+            // 生成光球
+            orbs = [];
+            for (let i = 0; i < config.orbCount; i++) {
+                orbs.push({
+                    x: Math.random() * (canvas.width - 100) + 50,
+                    y: Math.random() * (canvas.height - 200) + 80,
+                    radius: 8,
+                    collected: false,
+                    pulse: Math.random() * Math.PI * 2
+                });
+            }
+            
+            // 生成障碍物
+            obstacles = [];
+            for (let i = 0; i < config.obstacleCount + (level - 1) * 2; i++) {
+                obstacles.push({
+                    x: Math.random() * (canvas.width - 100) + 50,
+                    y: Math.random() * (canvas.height - 250) + 100,
+                    width: Math.random() * 60 + 40,
+                    height: Math.random() * 60 + 40,
+                    type: Math.random() > 0.5 ? 'bed' : 'toy'
+                });
+            }
+            
+            updateHUD();
+            startMomTimer();
+            
+            if (animationId) cancelAnimationFrame(animationId);
+            gameLoop();
+            
+            // 隐藏教程
+            setTimeout(() => {
+                document.getElementById('tutorial').style.opacity = '0';
+            }, 5000);
+        }
+        
+        function startMomTimer() {
+            const interval = Math.max(config.momInterval - (level - 1) * 1000, 3000);
+            momTimer = setTimeout(() => {
+                triggerMomWarning();
+            }, interval + Math.random() * 5000);
+        }
+        
+        function triggerMomWarning() {
+            if (gameState !== 'playing') return;
+            
+            momWarning = true;
+            document.getElementById('footstep-indicator').classList.add('danger');
+            
+            // 2-3秒后妈妈真的来
+            momWarningTimer = setTimeout(() => {
+                if (gameState !== 'playing') return;
+                activateMom();
+            }, 2000 + Math.random() * 1000);
+        }
+        
+        function activateMom() {
+            momActive = true;
+            momWarning = false;
+            gameState = 'mom';
+            document.getElementById('mom-warning').style.display = 'block';
+            document.getElementById('footstep-indicator').classList.remove('danger');
+            
+            // 妈妈持续时间
+            setTimeout(() => {
+                if (gameState === 'mom') {
+                    deactivateMom();
+                }
+            }, config.momDuration);
+        }
+        
+        function deactivateMom() {
+            momActive = false;
+            gameState = 'playing';
+            document.getElementById('mom-warning').style.display = 'none';
+            startMomTimer();
+        }
+        
+        function checkMomCatch() {
+            const now = Date.now();
+            if (now - lastInputTime < config.momTolerance) {
+                gameOver();
+            }
+        }
+        
+        function handleInput() {
+            lastInputTime = Date.now();
+            if (momActive) {
+                // 妈妈在的时候输入会被检测到
+                setTimeout(() => checkMomCatch(), config.momTolerance + 50);
+            }
+        }
+        
+        function update() {
+            if (gameState !== 'playing' && gameState !== 'mom') return;
+            
+            // 玩家移动（妈妈来的时候也可以移动，但有风险）
+            let dx = 0, dy = 0;
+            if (keys['ArrowUp'] || keys['w']) dy -= 1;
+            if (keys['ArrowDown'] || keys['s']) dy += 1;
+            if (keys['ArrowLeft'] || keys['a']) dx -= 1;
+            if (keys['ArrowRight'] || keys['d']) dx += 1;
+            
+            if (dx !== 0 || dy !== 0) {
+                const len = Math.sqrt(dx * dx + dy * dy);
+                dx /= len;
+                dy /= len;
+                
+                player.vx = dx * config.speed;
+                player.vy = dy * config.speed;
+            } else {
+                player.vx *= 0.8;
+                player.vy *= 0.8;
+            }
+            
+            player.x += player.vx;
+            player.y += player.vy;
+            
+            // 边界限制
+            player.x = Math.max(player.radius, Math.min(canvas.width - player.radius, player.x));
+            player.y = Math.max(player.radius + 50, Math.min(canvas.height - player.radius - 150, player.y));
+            
+            // 障碍物碰撞
+            obstacles.forEach(obs => {
+                if (rectCircleColliding(obs, player)) {
+                    // 简单的推开
+                    const cx = obs.x + obs.width / 2;
+                    const cy = obs.y + obs.height / 2;
+                    const angle = Math.atan2(player.y - cy, player.x - cx);
+                    const pushDist = player.radius + Math.max(obs.width, obs.height) / 2;
+                    player.x = cx + Math.cos(angle) * pushDist;
+                    player.y = cy + Math.sin(angle) * pushDist;
+                }
+            });
+            
+            // 收集光球
+            orbs.forEach(orb => {
+                if (!orb.collected) {
+                    const dist = Math.hypot(player.x - orb.x, player.y - orb.y);
+                    if (dist < player.radius + orb.radius + 5) {
+                        orb.collected = true;
+                        collectedOrbs++;
+                        createParticles(orb.x, orb.y, '#ffdd00');
+                        updateHUD();
+                        
+                        if (collectedOrbs >= config.orbCount) {
+                            levelComplete();
+                        }
+                    }
+                    orb.pulse += 0.05;
+                }
+            });
+        }
+        
+        function rectCircleColliding(rect, circle) {
+            const distX = Math.abs(circle.x - rect.x - rect.width / 2);
+            const distY = Math.abs(circle.y - rect.y - rect.height / 2);
+            
+            if (distX > (rect.width / 2 + circle.radius)) return false;
+            if (distY > (rect.height / 2 + circle.radius)) return false;
+            if (distX <= (rect.width / 2)) return true;
+            if (distY <= (rect.height / 2)) return true;
+            
+            const dx = distX - rect.width / 2;
+            const dy = distY - rect.height / 2;
+            return (dx * dx + dy * dy <= (circle.radius * circle.radius));
+        }
+        
+        function draw() {
+            ctx.fillStyle = '#0a0a0a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // 绘制房间背景效果
+            ctx.fillStyle = 'rgba(20, 20, 40, 0.5)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // 绘制障碍物
+            obstacles.forEach(obs => {
+                if (obs.type === 'bed') {
+                    ctx.fillStyle = '#2a1a4a';
+                    ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+                    ctx.strokeStyle = '#4a3a6a';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(obs.x, obs.y, obs.width, obs.height);
+                    // 枕头
+                    ctx.fillStyle = '#3a2a5a';
+                    ctx.fillRect(obs.x + 5, obs.y + 5, obs.width - 10, obs.height * 0.3);
+                } else {
+                    ctx.fillStyle = '#1a3a2a';
+                    ctx.beginPath();
+                    ctx.arc(obs.x + obs.width / 2, obs.y + obs.height / 2, obs.width / 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#2a5a3a';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+            });
+            
+            // 绘制光球
+            orbs.forEach(orb => {
+                if (orb.collected) return;
+                const pulse = Math.sin(orb.pulse) * 3;
+                
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = '#ffdd00';
+                ctx.fillStyle = '#ffdd00';
+                ctx.beginPath();
+                ctx.arc(orb.x, orb.y, orb.radius + pulse, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                
+                // 内部高光
+                ctx.fillStyle = '#ffffaa';
+                ctx.beginPath();
+                ctx.arc(orb.x - 2, orb.y - 2, orb.radius * 0.4, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            
+            // 绘制玩家
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#00ff88';
+            ctx.fillStyle = '#00ff88';
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            
+            // 玩家眼睛（方向）
+            const eyeOffset = 4;
+            let eyeX = 0, eyeY = 0;
+            if (keys['ArrowUp'] || keys['w']) eyeY = -eyeOffset;
+            if (keys['ArrowDown'] || keys['s']) eyeY = eyeOffset;
+            if (keys['ArrowLeft'] || keys['a']) eyeX = -eyeOffset;
+            if (keys['ArrowRight'] || keys['d']) eyeX = eyeOffset;
+            
+            ctx.fillStyle = '#000';
+            ctx.beginPath();
+            ctx.arc(player.x + eyeX - 3, player.y + eyeY - 2, 2.5, 0, Math.PI * 2);
+            ctx.arc(player.x + eyeX + 3, player.y + eyeY - 2, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // 妈妈警告时的红光效果
+            if (momWarning) {
+                ctx.fillStyle = `rgba(255, 0, 0, ${0.1 + Math.sin(Date.now() / 200) * 0.05})`;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+        
+        function createParticles(x, y, color) {
+            for (let i = 0; i < 8; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = x + 'px';
+                particle.style.top = y + 'px';
+                particle.style.width = '6px';
+                particle.style.height = '6px';
+                particle.style.background = color;
+                const angle = (Math.PI * 2 / 8) * i;
+                const dist = 30;
+                particle.style.setProperty('--tx', Math.cos(angle) * dist + 'px');
+                particle.style.setProperty('--ty', Math.sin(angle) * dist + 'px');
+                document.getElementById('game-screen').appendChild(particle);
+                setTimeout(() => particle.remove(), 1000);
+            }
+        }
+        
+        function updateHUD() {
+            document.getElementById('level-display').textContent = level;
+            document.getElementById('orbs-display').textContent = `${collectedOrbs}/${config.orbCount}`;
+        }
+        
+        function gameOver() {
+            gameState = 'gameover';
+            clearTimeout(momTimer);
+            clearTimeout(momWarningTimer);
+            document.getElementById('mom-warning').style.display = 'none';
+            document.getElementById('footstep-indicator').classList.remove('danger');
+            document.getElementById('final-score').textContent = `到达关卡 ${level}，收集 ${collectedOrbs} 个光球`;
+            document.getElementById('game-over').style.display = 'flex';
+        }
+        
+        function levelComplete() {
+            gameState = 'complete';
+            clearTimeout(momTimer);
+            clearTimeout(momWarningTimer);
+            document.getElementById('level-complete').style.display = 'flex';
+        }
+        
+        function nextLevel() {
+            level++;
+            document.getElementById('level-complete').style.display = 'none';
+            initLevel();
+        }
+        
+        function backToMenu() {
+            gameState = 'menu';
+            clearTimeout(momTimer);
+            clearTimeout(momWarningTimer);
+            document.getElementById('game-over').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'none';
+            document.getElementById('menu-screen').style.display = 'flex';
+            setTimeout(() => {
+                document.getElementById('menu-screen').style.opacity = '1';
+            }, 50);
+        }
+        
+        function gameLoop() {
+            update();
+            draw();
+            animationId = requestAnimationFrame(gameLoop);
+        }
+        
+        // 启动
+        init();
+    </script>
+</body>
+</html>'''
+
+with open('/mnt/agents/output/半夜偷玩手机.html', 'w', encoding='utf-8') as f:
+    f.write(html_content)
+
+print("文件已保存！")
